@@ -1,8 +1,28 @@
+/**
+ * Avatar Editor Component
+ *
+ * A comprehensive React component for editing avatar and banner images with advanced features:
+ * - Canvas-based image manipulation with drag, zoom, and rotation
+ * - Mobile-friendly touch gestures (pinch-to-zoom, drag)
+ * - 10 preset filters plus manual filter controls
+ * - Special effects (vignette, glow, noise)
+ * - Responsive design that scales from mobile to ultra-wide screens
+ * - Non-passive event handling for smooth interactions
+ * - Clean, modern UI with accessibility support
+ *
+ * @author Claude Code Assistant
+ * @version 1.0.0
+ */
+
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { saveAs } from 'file-saver';
 import './AvatarEditor.css';
 
-// Preset filter configurations - moved outside component to prevent re-creation
+/**
+ * Preset filter configurations
+ * Moved outside component to prevent re-creation on every render
+ * Each filter is a combination of CSS filter properties
+ */
 const PRESET_FILTERS = {
   none: {},
   vintage: { sepia: 30, contrast: 120, brightness: 110, saturation: 80 },
@@ -16,6 +36,30 @@ const PRESET_FILTERS = {
   retro: { sepia: 50, contrast: 130, brightness: 115, hueRotate: 25 }
 };
 
+/**
+ * AvatarEditor Component
+ *
+ * @param {Object} props - Component props
+ * @param {string} props.imageData - Base64 image data or URL to edit
+ * @param {string} props.editorType - 'avatar' (circular) or 'banner' (rectangular)
+ * @param {Function} props.onSave - Callback when user saves image (blob, data) => void
+ * @param {Function} props.onCancel - Callback when user cancels editing
+ * @param {number} props.width - Canvas width (overrides responsive sizing)
+ * @param {number} props.height - Canvas height (overrides responsive sizing)
+ * @param {number} props.quality - Image export quality (0-1)
+ * @param {string} props.format - Export format ('png', 'jpeg', 'webp')
+ * @param {string} props.className - Additional CSS classes
+ * @param {boolean} props.showFilters - Show filter controls panel
+ * @param {boolean} props.showDownload - Show download button
+ * @param {boolean} props.showReset - Show reset button
+ * @param {boolean} props.showClose - Show close button
+ * @param {Function} props.onChange - Callback on any change (data) => void
+ * @param {Function} props.onLoad - Callback when image loads
+ * @param {Function} props.onError - Callback on errors
+ * @param {string} props.backgroundColor - Background color for UI elements
+ * @param {string} props.borderColor - Border color for canvas
+ * @param {string} props.primaryColor - Primary theme color
+ */
 const AvatarEditor = ({
   // Core props
   imageData = null,
@@ -60,35 +104,46 @@ const AvatarEditor = ({
     close: '×'
   }
 }) => {
+  // Canvas reference for direct manipulation
   const canvasRef = useRef(null);
-  const [image, setImage] = useState(null);
-  const [scale, setScale] = useState(1);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [lastTouchDistance, setLastTouchDistance] = useState(0);
+
+  // Core image state
+  const [image, setImage] = useState(null);              // HTMLImageElement for the loaded image
+  const [scale, setScale] = useState(1);                 // Zoom level (0.1 to 5.0)
+  const [position, setPosition] = useState({ x: 0, y: 0 }); // Image position relative to canvas
+
+  // Interaction state
+  const [isDragging, setIsDragging] = useState(false);   // Whether user is currently dragging
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 }); // Initial drag position
+  const [lastTouchDistance, setLastTouchDistance] = useState(0); // For pinch-to-zoom calculations
+
+  // Filter controls state (CSS filter properties)
   const [filters, setFilters] = useState({
-    brightness: 100,
-    contrast: 100,
-    saturation: 100,
-    blur: 0,
-    sepia: 0,
-    hueRotate: 0,
-    invert: 0,
-    grayscale: 0,
-    opacity: 100
+    brightness: 100,    // 0-200% (100 = normal)
+    contrast: 100,      // 0-200% (100 = normal)
+    saturation: 100,    // 0-200% (100 = normal)
+    blur: 0,           // 0-10px
+    sepia: 0,          // 0-100%
+    hueRotate: 0,      // 0-360 degrees
+    invert: 0,         // 0-100%
+    grayscale: 0,      // 0-100%
+    opacity: 100       // 0-100%
   });
 
+  // Special effects state
   const [effects, setEffects] = useState({
-    vignette: 0,
-    vintage: false,
-    dramatic: false,
-    glow: 0,
-    noise: 0
+    vignette: 0,       // 0-100% vignette effect strength
+    vintage: false,    // Legacy - replaced by presets
+    dramatic: false,   // Legacy - replaced by presets
+    glow: 0,          // 0-100% glow effect strength
+    noise: 0          // 0-100% noise effect strength
   });
 
-  const [presetFilter, setPresetFilter] = useState('none');
-  const animationFrameRef = useRef();
+  // Preset filter selection
+  const [presetFilter, setPresetFilter] = useState('none'); // Currently active preset filter name
+
+  // Performance optimization for smooth rendering
+  const animationFrameRef = useRef(); // Reference for requestAnimationFrame
 
   // Calculate dimensions based on editor type
   const dimensions = {
@@ -123,11 +178,19 @@ const AvatarEditor = ({
     }
   }, [imageData]);
 
+  /**
+   * Centers and scales the image to fit within the canvas dimensions
+   * Calculates the minimum scale needed to ensure the image covers the entire canvas
+   * and positions it in the center
+   */
   const centerImage = () => {
     if (!image) return;
 
+    // Calculate scale factors for both dimensions
     const scaleX = dimensions.width / image.width;
     const scaleY = dimensions.height / image.height;
+
+    // Use the larger scale to ensure full coverage
     const initialScale = Math.max(scaleX, scaleY);
 
     setScale(initialScale);
@@ -197,6 +260,10 @@ const AvatarEditor = ({
     }
   }, [effects, isDragging]);
 
+  /**
+   * Main drawing function that renders the image with all applied filters and effects
+   * This is called whenever the image, position, scale, or filters change
+   */
   const drawImage = () => {
     const canvas = canvasRef.current;
     if (!canvas || !image) return;
@@ -206,12 +273,12 @@ const AvatarEditor = ({
 
     ctx.save();
 
-    // Combine preset filters with manual filters
+    // Combine preset filters with manual filters (preset overrides manual)
     const activeFilters = presetFilter !== 'none'
       ? { ...filters, ...PRESET_FILTERS[presetFilter] }
       : filters;
 
-    // Apply CSS filters
+    // Apply CSS filters to the canvas context
     ctx.filter = `
       brightness(${activeFilters.brightness}%)
       contrast(${activeFilters.contrast}%)

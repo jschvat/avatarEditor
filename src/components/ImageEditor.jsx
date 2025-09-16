@@ -1,6 +1,31 @@
+/**
+ * ImageEditor Component
+ *
+ * A simplified canvas-based image editor for basic avatar and banner editing.
+ * This component provides core editing functionality with responsive canvas sizing.
+ *
+ * Features:
+ * - Responsive canvas dimensions based on screen size
+ * - Drag and zoom interactions (mouse and touch)
+ * - Basic filter controls (brightness, contrast, saturation, blur, sepia)
+ * - Download functionality
+ * - Reset to original state
+ *
+ * @component
+ * @version 1.0.0
+ */
+
 import { useState, useRef, useEffect } from 'react';
 import { saveAs } from 'file-saver';
 
+/**
+ * ImageEditor Component
+ *
+ * @param {Object} props - Component props
+ * @param {string} props.imageData - Base64 image data or URL to edit
+ * @param {string} props.editorType - 'avatar' (circular) or 'banner' (rectangular)
+ * @param {Function} props.onClose - Callback when editor is closed
+ */
 const ImageEditor = ({ imageData, editorType = 'avatar', onClose }) => {
   const canvasRef = useRef(null);
   const [image, setImage] = useState(null);
